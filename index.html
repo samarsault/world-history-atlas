@@ -374,7 +374,7 @@ function mil(lat) { return 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * Ma
 var WH = (mil(LAT_TOP) - mil(LAT_BOT)) * MS;
 function wx(lon) { return (lon + 180) / 360 * WW; }
 function wy(lat) { return (mil(LAT_TOP) - mil(lat)) * MS; }
-var W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kmin = 1, GEO = null, INFO = null, sel = -1, restPath = null, borderPath = null, CS = {};
+var W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kmin = 1, GEO = null, INFO = {}, sel = -1, restPath = null, borderPath = null, CS = {};
 var year = 1200, pos = posOf(1200), playing = false, raf = 0, lastT = 0, pending = false, cur = [];
 
 function lookup(list, y) { var hit = list[0]; for (var i = 0; i < list.length; i++) { if (list[i][0] <= y) hit = list[i]; else break; } return hit; }
@@ -384,6 +384,19 @@ function buildPath(rings, close) {
   rings.forEach(function (a) {
     for (var i = 0; i < a.length; i += 2) { var x = wx(a[i] / 50), y = wy(a[i + 1] / 50); if (i) p.lineTo(x, y); else p.moveTo(x, y); }
     if (close) p.closePath();
+  });
+  return p;
+}
+/* A shape is a list of rings; a ring is a list of shared border lines (arcs). A negative number means the arc reversed. */
+function buildShape(rings, arcs) {
+  var p = new Path2D();
+  rings.forEach(function (refs) {
+    var first = true;
+    refs.forEach(function (r) {
+      var a = arcs[r < 0 ? ~r : r], n = a.length / 2;
+      for (var i = first ? 0 : 1; i < n; i++) { var q = r < 0 ? n - 1 - i : i, x = wx(a[2 * q]), y = wy(a[2 * q + 1]); if (first) { p.moveTo(x, y); first = false; } else p.lineTo(x, y); }
+    });
+    p.closePath();
   });
   return p;
 }
@@ -415,7 +428,7 @@ function draw() {
   g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * ty);
   g.lineJoin = 'round'; g.lineWidth = 0.9 / k;
   g.fillStyle = g.strokeStyle = CS.land; g.fill(restPath); g.stroke(restPath);
-  R.forEach(function (reg, i) { if (!reg.path) return; g.fillStyle = g.strokeStyle = cur[i][1] ? colorOf(cur[i][1]) : CS.land; if (reg.patch) g.fill(reg.patch); g.fill(reg.path); g.stroke(reg.path); });
+  R.forEach(function (reg, i) { if (!reg.path) return; g.fillStyle = g.strokeStyle = cur[i][1] ? colorOf(cur[i][1]) : CS.land; g.fill(reg.path); g.stroke(reg.path); });
   if (sel >= 0 && R[sel]) { g.strokeStyle = CS.ink; g.lineWidth = 1.6 / k; g.stroke(R[sel].path); }
   if ($('modern').checked) { g.strokeStyle = CS['border-modern']; g.globalAlpha = 0.45; g.lineWidth = 0.6 / k; g.stroke(borderPath); g.globalAlpha = 1; }
   }
@@ -511,7 +524,7 @@ $('zout').addEventListener('click', function () { zoomAt(W / 2, H / 2, 1 / 1.6);
 $('zfit').addEventListener('click', function () { fit(); schedule(); });
 
 function showDetail() {
-  var reg = R[sel], box = $('dhist'), e = cur[sel], inf = INFO && INFO[sel];
+  var reg = R[sel], box = $('dhist'), e = cur[sel], inf = INFO[sel]; if (inf === undefined) loadInfo(sel);
   $('detail').hidden = false; $('overview').hidden = true; saveHash(); $('dname').textContent = reg.n; $('dnow').textContent = (e[1] || 'No state on record') + ' in ' + fmtYear(year); box.textContent = '';
   reg.h.forEach(function (h, i) {
     if (!h[1] && i === 0) return;
@@ -662,22 +675,27 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else wind
 
 function start(geo) {
   GEO = geo; $('loading').hidden = true;
-  R = geo.regions; R.forEach(function (reg) { reg.path = buildPath(reg.p, true); if (reg.q) reg.patch = buildPath(reg.q, true); });
+  var arcs = geo.arcs.map(function (d) { var p = [(d[0] + geo.ox) / geo.scale, (d[1] + geo.oy) / geo.scale], x = d[0], y = d[1]; for (var i = 2; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; p.push((x + geo.ox) / geo.scale, (y + geo.oy) / geo.scale); } return p; });
+  R = geo.regions; R.forEach(function (reg) { reg.path = buildShape(reg.a, arcs); });
   cur = R.map(function (reg) { return lookup(reg.h, year); });
   R.forEach(function (reg, i) { var seen = {}; reg.h.forEach(function (h) { var n = h[1]; if (!n) return; var p = POL[n] || (POL[n] = { km: 0, bk: -1, first: h[0] }); if (h[0] < p.first) p.first = h[0]; if (!seen[n]) { seen[n] = 1; p.km += reg.km; } if (reg.km > p.bk) { p.bk = reg.km; p.best = i; p.y = h[0]; } }); });
-  restPath = buildPath(geo.rest, true); borderPath = buildPath(geo.borders, false);
+  restPath = buildShape(geo.rest, arcs); borderPath = buildPath(geo.borders, false);
   resize(); update(); readHash();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
 }
 update();
-function gotInfo(d) { INFO = d; if (sel >= 0) showDetail(); }
-if (window.INFO) gotInfo(window.INFO); else fetch('info.json').then(function (res) { return res.ok ? res.json() : null; }).then(function (d) { if (d) gotInfo(d); }).catch(function () {});
+/* Citations are fetched one region at a time, when that region is opened. */
+function loadInfo(i) {
+  INFO[i] = null;
+  fetch('info/' + i + '.json').then(function (res) { return res.ok ? res.json() : null; }).then(function (d) { if (!d) { delete INFO[i]; return; } INFO[i] = d; if (sel === i) showDetail(); }).catch(function () { delete INFO[i]; });
+}
 if (window.GEO) start(window.GEO);
 else fetch('geo.json').then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); }).then(start)
   .catch(function () { $('loading').textContent = 'The map data did not load. Reload the page to try again.'; });
 /* Test hook: lets an automated check move the view and ask what is drawn at a pixel. */
 window.atlasProbe = {
   view: function (lon, lat, zoom) { k = kmin * zoom; tx = W / 2 - wx(lon) * k; ty = H / 2 - wy(lat) * k; k = Math.max(kmin, Math.min(kmin * 40, k)); draw(); return { W: W, H: H, dpr: dpr, k: k, kmin: kmin, WW: WW, WH: WH, sea: CS.sea, ready: !!GEO }; },
+  pick: function (name) { for (var i = 0; i < R.length; i++) if (R[i].n === name) { pickRegion(i); return i; } return -1; },
   at: function (px, py) { var x = (px - tx) / k, y = (py - ty) / k, lon = x / WW * 360 - 180, m = mil(LAT_TOP) - y / MS, lat = (Math.atan(Math.exp(m / 1.25)) - Math.PI / 4) / 0.4 * 180 / Math.PI, best = '', bd = 1e9; R.forEach(function (r) { var d = Math.pow(r.c[0] - lon, 2) + Math.pow(r.c[1] - lat, 2); if (d < bd) { bd = d; best = r.n; } }); return [Math.round(lon * 100) / 100, Math.round(lat * 100) / 100, best]; }
 };
 })();
