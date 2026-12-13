@@ -415,7 +415,7 @@ function draw() {
   g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * ty);
   g.lineJoin = 'round'; g.lineWidth = 0.9 / k;
   g.fillStyle = g.strokeStyle = CS.land; g.fill(restPath); g.stroke(restPath);
-  R.forEach(function (reg, i) { if (!reg.path) return; g.fillStyle = g.strokeStyle = cur[i][1] ? colorOf(cur[i][1]) : CS.land; g.fill(reg.path); g.stroke(reg.path); });
+  R.forEach(function (reg, i) { if (!reg.path) return; g.fillStyle = g.strokeStyle = cur[i][1] ? colorOf(cur[i][1]) : CS.land; if (reg.patch) g.fill(reg.patch); g.fill(reg.path); g.stroke(reg.path); });
   if (sel >= 0 && R[sel]) { g.strokeStyle = CS.ink; g.lineWidth = 1.6 / k; g.stroke(R[sel].path); }
   if ($('modern').checked) { g.strokeStyle = CS['border-modern']; g.globalAlpha = 0.45; g.lineWidth = 0.6 / k; g.stroke(borderPath); g.globalAlpha = 1; }
   }
@@ -662,7 +662,7 @@ if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else wind
 
 function start(geo) {
   GEO = geo; $('loading').hidden = true;
-  R = geo.regions; R.forEach(function (reg) { reg.path = buildPath(reg.p, true); });
+  R = geo.regions; R.forEach(function (reg) { reg.path = buildPath(reg.p, true); if (reg.q) reg.patch = buildPath(reg.q, true); });
   cur = R.map(function (reg) { return lookup(reg.h, year); });
   R.forEach(function (reg, i) { var seen = {}; reg.h.forEach(function (h) { var n = h[1]; if (!n) return; var p = POL[n] || (POL[n] = { km: 0, bk: -1, first: h[0] }); if (h[0] < p.first) p.first = h[0]; if (!seen[n]) { seen[n] = 1; p.km += reg.km; } if (reg.km > p.bk) { p.bk = reg.km; p.best = i; p.y = h[0]; } }); });
   restPath = buildPath(geo.rest, true); borderPath = buildPath(geo.borders, false);
