@@ -108,6 +108,11 @@ details p { font-size: 13px !important; margin-top: 8px !important; }
 #evq { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; }
 #evlink, .more { color: var(--accent); font-size: 13px; overflow-wrap: anywhere; }
 #evhead { margin-bottom: 8px !important; }
+#evmaps { list-style: none; margin: 12px 0 0; padding: 0; font-size: 13px; color: var(--muted); }
+#evmaps li { margin: 4px 0; padding-left: 16px; position: relative; }
+#evmaps li::before { content: ''; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+#evmaps li.ok::before { background: #2e9e5b; }
+#evmaps li.no::before { background: #d08a1c; }
 #dnote { overflow-wrap: anywhere; font-size: 13px; }
 #dsrc { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 #dsrc a { color: var(--accent); overflow-wrap: anywhere; }
@@ -206,13 +211,13 @@ body.bare #yr2 { display: block; }
     <div class="sec"><h3>Largest on the map this year (rough area)</h3><div id="pwlist"></div></div>
     <div class="sec events"><h3>Turning points</h3><div id="evlist"></div></div>
     <div class="sec"><details><summary>How this map was made</summary>
-      <p>The world is cut into about 1,200 regions built from present-day provinces and districts. Each region shows the one state that controlled most of it in a given year. Every dated entry was checked against a reference article and carries the passage it rests on; click a region to read it, or see <a class="more" href="citations.html">all citations</a>. Entries first left unsupported were researched a second time in depth; the few dozen that still have no supporting passage are marked unverified. Many citations are statements about a whole state applied to a region inside it, so they show where a claim comes from more than they prove it for that place. Uncoloured land had no state on record, which is not the same as empty. Borders follow modern administrative lines, so historical frontiers are approximate, and enclaves smaller than a district are not drawn. Disputed territories are shown by who administered them. Areas count whole regions, deserts and tundra included. The timeline stretches recent centuries.</p>
+      <p>The world is cut into about 1,200 regions built from present-day provinces and districts. Each region shows the one state that controlled most of it in a given year. Every dated entry was checked against a reference article and carries the passage it rests on; click a region to read it, or see <a class="more" href="citations.html">all citations</a>. Entries first left unsupported were researched a second time in depth; the few dozen that still have no supporting passage are marked unverified. Each entry is also compared with two independent open map datasets, Cliopatria and historical-basemaps; the panel says whether they agree. Many citations are statements about a whole state applied to a region inside it, so they show where a claim comes from more than they prove it for that place. Uncoloured land had no state on record, which is not the same as empty. Borders follow modern administrative lines, so historical frontiers are approximate, and enclaves smaller than a district are not drawn. Disputed territories are shown by who administered them. Areas count whole regions, deserts and tundra included. The timeline stretches recent centuries.</p>
     </details></div>
   </div>
   <div id="detail" hidden>
     <div class="sec dhead"><div><h3>Region</h3><h2 id="dname"></h2><p id="dnow"></p></div><button id="dclose" type="button" aria-label="Close region">×</button></div>
     <div class="sec hist"><h3>Rulers over time</h3><div id="dhist"></div></div>
-    <div class="sec" id="evsec" hidden><h3>Evidence</h3><p id="evhead"></p><blockquote id="evq"></blockquote><a id="evlink" target="_blank" rel="noopener noreferrer"></a></div>
+    <div class="sec" id="evsec" hidden><h3>Evidence</h3><p id="evhead"></p><blockquote id="evq"></blockquote><a id="evlink" target="_blank" rel="noopener noreferrer"></a><ul id="evmaps"></ul></div>
     <div class="sec"><h3>Notes</h3><p id="dnote"></p></div>
     <div class="sec"><h3>Sources</h3><div id="dsrc"></div><p style="margin-top:10px"><a class="more" href="citations.html">All citations</a></p></div>
   </div>
@@ -523,6 +528,12 @@ function showDetail() {
     $('evhead').textContent = e[1] + ', from ' + fmtYear(e[0]) + (ci[2] === 0 ? '. The passage places this ruler here but does not state the year, so treat the date as approximate.' : ''); $('evq').textContent = ci[1]; $('evlink').href = inf.s[ci[0]]; $('evlink').textContent = 'Source: ' + pg.replace(/_/g, ' ');
   } else if (ci === 0) $('evhead').textContent = e[1] + ', from ' + fmtYear(e[0]) + ': no supporting passage was found. Treat this entry as unverified.';
   else if (ci === null) $('evhead').textContent = 'No state on record for this period, so there is nothing to cite.';
+  var ml = $('evmaps'), mv = inf && inf.m ? inf.m[reg.h.indexOf(e)] : null; ml.textContent = '';
+  if (mv) [['Cliopatria', mv[0], mv[1]], ['historical-basemaps', mv[2], mv[3]]].forEach(function (x) {
+    var li = document.createElement('li'); li.className = x[1] === 1 ? 'ok' : x[1] === 2 ? 'no' : '';
+    li.textContent = x[0] + ' map data: ' + (x[1] === 1 ? 'agrees' + (x[2] && x[2] !== e[1] ? ' (shows ' + x[2] + ')' : '') : x[1] === 2 ? 'differs, shows ' + x[2] : 'nothing comparable for this period');
+    ml.appendChild(li);
+  });
   $('dnote').textContent = inf ? inf.t : ''; var src = $('dsrc'); src.textContent = '';
   if (inf) inf.s.forEach(function (u) {
     var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';

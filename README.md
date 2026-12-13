@@ -8,6 +8,11 @@ Live at https://borders.samarsault.com, served by GitHub Pages from the `main` b
 
 Boundary data: Natural Earth (public domain) and geoBoundaries (CC BY 4.0). Histories and quoted passages: Wikipedia (CC BY-SA 4.0), linked per entry.
 
+Cross-checks: each entry is compared with two open map datasets, and the result is stored in `info.json` (field `m`). No geometry from either dataset is redistributed here; only the name each shows for a region and period.
+
+- Cliopatria, Seshat Global History Databank, CC BY 4.0: https://github.com/Seshat-Global-History-Databank/cliopatria
+- historical-basemaps by A. Ourednik, GPL-3.0: https://github.com/aourednik/historical-basemaps
+
 ## Layout
 
 The world page is map-first: the map fills the window and everything else floats over it.
