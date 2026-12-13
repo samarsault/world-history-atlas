@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Every dated entry in the World History Atlas with the passage and page it rests on.">
+<meta name="color-scheme" content="light dark">
+<title>Citations · World History Atlas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg: #f1f4f6; --panel: #ffffff; --ink: #15202d; --muted: #5a6878; --line: #d3dae1; --accent: #1c4f9c; --warn: #9a5b00;
+  --display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d151e; --panel: #141f2c; --ink: #e7ecf1; --muted: #93a2b2; --line: #27374a; --accent: #86b4f6; --warn: #e0a84a; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 920px; margin: 0 auto; padding: 28px 16px 64px; }
+a { color: var(--accent); }
+h1 { font-family: var(--display); font-weight: 400; font-size: clamp(26px, 4vw, 36px); line-height: 1.1; margin: 10px 0 8px; }
+h2 { font-family: var(--display); font-weight: 400; font-size: 22px; margin: 34px 0 10px; }
+.dek { color: var(--muted); margin: 0 0 18px; max-width: 70ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 18px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; min-width: 150px; }
+.stat b { display: block; font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 13px; }
+.bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+#f { flex: 1 1 260px; height: 42px; border-radius: 21px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; padding: 0 16px; }
+#f:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bar label { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--muted); cursor: pointer; }
+#count { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 10px; align-items: baseline; justify-content: space-between; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary b { font-weight: 600; }
+summary span { color: var(--muted); font-size: 13px; white-space: nowrap; }
+summary .w { color: var(--warn); }
+.body { padding: 0 14px 12px; border-top: 1px solid var(--line); }
+.note { color: var(--muted); font-size: 13.5px; margin: 10px 0; overflow-wrap: anywhere; }
+.row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.row time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+.row b { font-weight: 600; }
+.row q { display: block; quotes: none; margin: 4px 0 2px; padding-left: 10px; border-left: 3px solid var(--accent); font-size: 14px; overflow-wrap: anywhere; }
+.row a { font-size: 13px; overflow-wrap: anywhere; }
+.row .u { color: var(--warn); font-size: 13.5px; }
+.row .g { color: var(--muted); font-size: 13.5px; }
+.claim { margin-top: 6px; }
+.claim i { font-style: normal; color: var(--muted); font-size: 13px; }
+#more { margin-top: 10px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="./">← Back to the map</a>
+  <h1>Citations</h1>
+  <p class="dek">Every dated entry on the map, with the passage it rests on and the page that passage comes from. Entries marked unverified are those for which no supporting passage was found. Where a passage places the ruler in the region without stating the year, the entry says so and its date should be read as approximate. A citation shows where a claim comes from; it is not always proof for that exact region. In an independent check of 300 random citations, about half named the region and the date outright, about four in ten were statements about the whole state or a neighbouring place (for example a national founding date applied to a province inside it), about one in ten gave the ruler but only a century or reign, and about one in a hundred did not support the entry. Entries left unsupported by the first check were then researched a second time in depth, with region-specific evidence required; those results are included here. The same list is available as a <a href="citations.csv">spreadsheet file (CSV)</a>.</p>
+  <div class="stats" id="stats"></div>
+
+  <h2>Regions</h2>
+  <div class="bar">
+    <input id="f" type="search" placeholder="Filter by region or state" aria-label="Filter by region or state" autocomplete="off">
+    <label><input type="checkbox" id="only"> Only regions with unverified entries</label>
+  </div>
+  <p id="count"></p>
+  <div id="list"></div>
+  <button id="more" type="button" hidden>Show more regions</button>
+
+  <div id="evwrap" hidden>
+    <h2>Turning points</h2><div id="evs"></div>
+    <h2>Era summaries</h2><div id="eras"></div>
+  </div>
+</div>
+<script>
+(function () {
+'use strict';
+var $ = function (id) { return document.getElementById(id); };
+function fmtYear(y) { return y < 0 ? -y + ' BCE' : y < 1000 ? y + ' CE' : String(y); }
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function pageName(u) { var t = u.split('/').pop(); try { t = decodeURIComponent(t); } catch (err) {} return t.replace(/_/g, ' '); }
+function link(u) { var a = el('a', '', pageName(u)); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; }
+var R = [], shown = 60, matches = [];
+
+function fill(body, r) {
+  if (r.t) body.appendChild(el('p', 'note', r.t));
+  r.h.forEach(function (h, k) {
+    if (k === 0 && !h[1]) return;
+    var row = el('div', 'row'), c = r.e ? r.e[k] : undefined, d = el('div');
+    row.appendChild(el('time', '', fmtYear(h[0]))); d.appendChild(el('b', '', h[1] || 'No state on record'));
+    if (c && c.length) { d.appendChild(el('q', '', c[1])); d.appendChild(link(r.s[c[0]])); if (c[2] === 0) d.appendChild(el('div', 'g', 'The passage does not state this year; date approximate.')); }
+    else if (c === 0) d.appendChild(el('div', 'u', 'Unverified: no supporting passage found.'));
+    else if (c === null) d.appendChild(el('div', 'g', 'Nothing to cite.'));
+    else d.appendChild(el('div', 'g', 'Not yet checked.'));
+    row.appendChild(d); body.appendChild(row);
+  });
+}
+function render() {
+  var s = $('f').value.trim().toLowerCase(), only = $('only').checked, list = $('list');
+  matches = R.filter(function (r) {
+    if (only && !r.un) return false;
+    if (!s) return true;
+    if (r.n.toLowerCase().indexOf(s) >= 0) return true;
+    return r.h.some(function (h) { return h[1].toLowerCase().indexOf(s) >= 0; });
+  });
+  list.textContent = '';
+  matches.slice(0, shown).forEach(function (r) {
+    var d = el('details'), sm = el('summary'), meta = el('span', r.un ? 'w' : '', r.cited + ' cited' + (r.un ? ', ' + r.un + ' unverified' : ''));
+    sm.appendChild(el('b', '', r.n)); sm.appendChild(meta); d.appendChild(sm);
+    d.addEventListener('toggle', function () { if (d.open && d.children.length === 1) { var b = el('div', 'body'); fill(b, r); d.appendChild(b); } });
+    list.appendChild(d);
+  });
+  $('count').textContent = matches.length + ' of ' + R.length + ' regions';
+  $('more').hidden = matches.length <= shown;
+}
+function stat(big, small) { var d = el('div', 'stat'); d.appendChild(el('b', '', big)); d.appendChild(el('span', '', small)); $('stats').appendChild(d); }
+function cites(box, item) {
+  var row = el('div', 'row'), d = el('div'); row.appendChild(el('time', '', fmtYear(item.year)));
+  d.appendChild(el('b', '', item.title ? item.title + '. ' + item.text : item.text));
+  if (!item.cites || !item.cites.length) d.appendChild(el('div', 'u', 'Unverified: no supporting passage found.'));
+  (item.cites || []).forEach(function (c) {
+    var w = el('div', 'claim'); if (c.claim) w.appendChild(el('i', '', c.claim)); w.appendChild(el('q', '', c.quote)); w.appendChild(link(c.url)); d.appendChild(w);
+  });
+  row.appendChild(d); box.appendChild(row);
+}
+Promise.all([fetch('geo.json').then(function (r) { return r.json(); }), fetch('info.json').then(function (r) { return r.json(); })]).then(function (res) {
+  var cited = 0, un = 0, approx = 0, pages = {};
+  R = res[0].regions.map(function (g, i) {
+    var inf = res[1][i] || {}, r = { n: g.n, h: g.h, t: inf.t, s: inf.s || [], e: inf.e, cited: 0, un: 0 };
+    (inf.e || []).forEach(function (c) { if (c && c.length) { r.cited++; if (c[2] === 0) approx++; pages[r.s[c[0]]] = 1; } else if (c === 0) r.un++; });
+    cited += r.cited; un += r.un; return r;
+  }).sort(function (a, b) { return a.n.localeCompare(b.n); });
+  var tot = cited + un;
+  stat(R.length.toLocaleString(), 'regions');
+  stat(cited.toLocaleString(), 'entries with a citation' + (tot ? ' (' + (cited / tot * 100).toFixed(1) + '%)' : ''));
+  stat(approx.toLocaleString(), 'of those, year not stated in the quote' + (tot ? ' (' + (approx / tot * 100).toFixed(1) + '%)' : ''));
+  stat(un.toLocaleString(), 'entries unverified' + (tot ? ' (' + (un / tot * 100).toFixed(1) + '%)' : ''));
+  stat(Object.keys(pages).length.toLocaleString(), 'source pages');
+  render();
+}).catch(function () { $('count').textContent = 'The data did not load. Reload the page to try again.'; });
+fetch('events.json').then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+  if (!d) return; $('evwrap').hidden = false;
+  d.events.forEach(function (e) { cites($('evs'), e); }); d.eras.forEach(function (e) { cites($('eras'), e); });
+}).catch(function () {});
+$('f').addEventListener('input', function () { shown = 60; render(); });
+$('only').addEventListener('change', function () { shown = 60; render(); });
+$('more').addEventListener('click', function () { shown += 120; render(); });
+})();
+</script>
+</body>
+</html>

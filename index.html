@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Five thousand years of states and empires on one zoomable map, with sourced history for about 1,200 regions.">
+<meta name="color-scheme" content="light dark">
+<title>World History Atlas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: the map fills the window. Search and layer chips float along the top, a side panel on the left, the timeline along the bottom. */
+:root {
+  --bg: #f1f4f6; --panel: #ffffff; --ink: #15202d; --muted: #5a6878; --line: #d3dae1;
+  --sea: #d6e4e9; --land: #f6f3ea; --border-modern: #6f7b87; --accent: #1c4f9c;
+  --shadow: 0 1px 3px rgba(20,30,45,.18), 0 6px 20px rgba(20,30,45,.14);
+  --display: "Marcellus", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pw: 380px; --gap: 12px; --tlh: 112px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d151e; --panel: #141f2c; --ink: #e7ecf1; --muted: #93a2b2; --line: #27374a;
+    --sea: #0a1824; --land: #27323e; --border-modern: #0b131b; --accent: #86b4f6; color-scheme: dark;
+    --shadow: 0 1px 3px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d151e; --panel: #141f2c; --ink: #e7ecf1; --muted: #93a2b2; --line: #27374a;
+  --sea: #0a1824; --land: #27323e; --border-modern: #0b131b; --accent: #86b4f6; color-scheme: dark;
+  --shadow: 0 1px 3px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.45);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--sea); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#map.drag { cursor: grabbing; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+#tip { position: fixed; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 9px; font-size: 13px; line-height: 1.35; max-width: 250px; box-shadow: var(--shadow); z-index: 2; }
+#tip b { display: block; font-weight: 600; }
+#tip span { display: block; color: var(--muted); }
+button { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button:focus-visible, input:focus-visible, a:focus-visible, .chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* top bar */
+.top { position: fixed; z-index: 4; top: var(--gap); left: var(--gap); right: var(--gap); display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.search { position: relative; flex: 0 0 var(--pw); display: flex; align-items: center; height: 44px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+.search #menu { border: 0; background: transparent; width: 44px; height: 42px; padding: 0; border-radius: 22px; font-size: 18px; flex: none; }
+.search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--ink); font: inherit; padding: 0 16px 0 2px; outline: none; }
+.search input::placeholder { color: var(--muted); }
+#res { position: absolute; top: 50px; left: 0; right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: flex; flex-direction: column; }
+.sr { display: block; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 6px 10px; line-height: 1.3; }
+.sr:hover, .sr:focus-visible { background: var(--bg); color: var(--ink); }
+.sr b { display: block; font-weight: 600; font-size: 14px; }
+.sr span { display: block; font-size: 12.5px; color: var(--muted); }
+.chips { display: flex; gap: 8px; align-items: center; height: 44px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; padding: 4px 2px; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap; cursor: pointer; text-decoration: none; flex: none; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.chip:hover { border-color: var(--accent); }
+.chips .sp { flex: 1; }
+
+/* side panel */
+.panel { position: fixed; z-index: 3; top: calc(var(--gap) + 52px); left: var(--gap); bottom: var(--gap); width: var(--pw); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: var(--shadow); overflow-y: auto; overscroll-behavior: contain; display: none; }
+body.open .panel { display: block; }
+.sec { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.sec:last-child { border-bottom: 0; }
+.sec h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin: 0 0 8px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 26px; line-height: 1.1; margin: 0 0 6px; }
+.dek { color: var(--muted); margin: 0; font-size: 14px; }
+.panel h2 { font-family: var(--display); font-weight: 400; font-size: 22px; line-height: 1.2; margin: 0 0 6px; text-wrap: balance; }
+.sec p { margin: 0; color: var(--muted); font-size: 14px; }
+#pwlist { display: flex; flex-direction: column; gap: 6px; }
+.pw { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13.5px; }
+.pw i { width: 14px; height: 12px; border-radius: 2px; }
+.pw .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw .ar { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sec.events { padding: 16px 0 6px; }
+.sec.events h3 { padding: 0 18px; }
+#evlist { max-height: 300px; overflow-y: auto; }
+.ev { display: grid; grid-template-columns: 68px minmax(0,1fr); gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; border-left: 3px solid transparent; padding: 7px 16px 7px 15px; font-size: 13.5px; line-height: 1.35; }
+.ev:hover { color: var(--ink); background: var(--bg); }
+.ev time { font-variant-numeric: tabular-nums; color: var(--muted); font-weight: 600; }
+.ev.past { color: var(--muted); }
+.ev.cur { border-left-color: var(--accent); background: var(--bg); color: var(--ink); }
+.ev.cur time { color: var(--accent); }
+details summary { cursor: pointer; font-size: 13.5px; font-weight: 600; }
+details p { font-size: 13px !important; margin-top: 8px !important; }
+.dhead { display: flex; gap: 10px; align-items: flex-start; }
+.dhead > div { flex: 1; min-width: 0; }
+#dclose { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 17px; font-size: 18px; line-height: 1; }
+#dnow { color: var(--ink) !important; font-weight: 500; }
+#dhist { display: flex; flex-direction: column; }
+.hx { display: grid; grid-template-columns: 10px 74px minmax(0,1fr) auto; gap: 8px; align-items: center; text-align: left; font-size: 13.5px; padding: 5px 18px; border: 0; border-radius: 0; background: transparent; border-left: 3px solid transparent; }
+.hx i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--line); }
+.hx time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hx:hover { background: var(--bg); color: var(--ink); }
+.hx.cur { border-left-color: var(--accent); background: var(--bg); font-weight: 600; }
+.sec.hist { padding: 16px 0 10px; }
+.sec.hist h3 { padding: 0 18px; }
+.hx em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; }
+#evq { margin: 0 0 8px; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); color: var(--ink); font-size: 13.5px; overflow-wrap: anywhere; }
+#evlink, .more { color: var(--accent); font-size: 13px; overflow-wrap: anywhere; }
+#evhead { margin-bottom: 8px !important; }
+#dnote { overflow-wrap: anywhere; font-size: 13px; }
+#dsrc { font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+#dsrc a { color: var(--accent); overflow-wrap: anywhere; }
+
+/* timeline */
+.timeline { position: fixed; z-index: 3; left: var(--gap); right: var(--gap); bottom: var(--gap); background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: var(--shadow); padding: 10px 18px 6px; display: flex; flex-direction: column; gap: 4px; }
+body.open .timeline { left: calc(var(--gap) * 2 + var(--pw)); }
+.controls { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.yrbadge { font-family: var(--display); font-size: 34px; line-height: 1; min-width: 4.6em; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.yrbadge small { font-size: .42em; letter-spacing: .08em; margin-left: .25em; }
+#play { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; min-width: 76px; }
+#play:hover { color: var(--panel); filter: brightness(1.1); }
+#eraS { color: var(--muted); font-size: 13.5px; margin-left: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.track { position: relative; height: 44px; }
+.rail { position: absolute; left: 0; right: 0; top: 9px; height: 6px; border-radius: 3px; background: var(--line); }
+.ticks { position: absolute; left: 0; right: 0; top: 26px; height: 18px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.ticks span:last-child { transform: translateX(-100%); }
+.ticks span::before { content: ""; position: absolute; left: 50%; top: -6px; height: 5px; border-left: 1px solid var(--muted); }
+.ticks span:last-child::before { left: 100%; }
+#year { position: absolute; left: -8px; top: 0; width: calc(100% + 16px); height: 24px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+#year::-webkit-slider-runnable-track { background: transparent; height: 24px; }
+#year::-moz-range-track { background: transparent; height: 24px; }
+#year::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); margin-top: 3px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+#year::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); }
+
+/* hide handles */
+#ptab { position: fixed; z-index: 3; left: var(--gap); top: 50%; width: 22px; height: 56px; padding: 0; margin-top: -28px; border-radius: 0 10px 10px 0; box-shadow: var(--shadow); font-size: 16px; line-height: 1; }
+body.open #ptab { left: calc(var(--gap) + var(--pw) - 1px); border-left: 0; }
+#tmin { margin-left: auto; flex: none; width: 34px; height: 34px; padding: 0; border-radius: 17px; font-size: 14px; line-height: 1; }
+body.tmin { --tlh: 58px; }
+body.tmin .track, body.tmin #eraS { display: none; }
+body.tmin .timeline { right: auto; padding-bottom: 10px; }
+body.tmin #tmin { margin-left: 4px; }
+#eye { position: fixed; z-index: 5; right: var(--gap); bottom: calc(var(--gap) + var(--tlh) + 146px); width: 40px; height: 40px; padding: 0; border-radius: 10px; box-shadow: var(--shadow); display: grid; place-items: center; }
+#eye svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#eye .slash { display: none; }
+#yr2 { position: fixed; z-index: 3; left: 18px; bottom: 14px; font-family: var(--display); font-size: 40px; line-height: 1; pointer-events: none; display: none;
+  text-shadow: 0 0 8px var(--sea), 0 0 3px var(--sea); font-variant-numeric: tabular-nums lining-nums; }
+#yr2 small { font-size: .42em; letter-spacing: .08em; margin-left: .25em; }
+body.bare .top, body.bare .panel, body.bare .timeline, body.bare .zoom, body.bare #ptab { display: none; }
+body.bare #eye { bottom: var(--gap); }
+body.bare #eye .slash { display: inline; }
+body.bare #yr2 { display: block; }
+
+/* zoom */
+.zoom { position: fixed; z-index: 3; right: var(--gap); bottom: calc(var(--gap) + var(--tlh) + 12px); display: flex; flex-direction: column; border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; border: 1px solid var(--line); }
+.zoom button { width: 40px; height: 40px; padding: 0; font-size: 20px; line-height: 1; border: 0; border-radius: 0; border-bottom: 1px solid var(--line); }
+.zoom button:last-child { border-bottom: 0; font-size: 16px; }
+
+@media (max-width: 760px) {
+  :root { --gap: 8px; }
+  .top { flex-direction: column; gap: 4px; }
+  .search { flex: none; width: 100%; }
+  .chips { width: 100%; flex: none; height: 42px; }
+  .chips .sp { display: none; }
+  .panel { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: calc(var(--gap) * 2 + var(--tlh) + 8px); max-height: 46vh; }
+  body.open .timeline { left: var(--gap); }
+  .timeline { padding: 8px 14px 4px; }
+  .yrbadge { font-size: 26px; min-width: 4.2em; }
+  #prev, #next { padding: 5px 9px; }
+  #eraS { display: none; }
+  .zoom, #ptab { display: none; }
+  #eye { bottom: auto; top: 104px; }
+  body.bare #eye { top: auto; }
+  body.tmin .timeline { right: auto; }
+  .ticks span:nth-child(2), .ticks span:nth-child(4), .ticks span:nth-child(6), .ticks span:nth-child(8) { display: none; }
+}
+</style>
+</head>
+<body>
+<canvas id="map" role="img" aria-label="World map coloured by ruling state in the selected year"></canvas>
+<div id="loading">Loading map…</div>
+<div id="tip" hidden></div>
+
+<div class="top">
+  <div class="search" role="search">
+    <button id="menu" type="button" aria-label="Show or hide the side panel" aria-expanded="true">☰</button>
+    <input id="q" type="search" placeholder="Search a region or state" autocomplete="off" aria-label="Search a region or state">
+    <div id="res" hidden></div>
+  </div>
+  <div class="chips">
+    <label class="chip"><input type="checkbox" id="modern" checked>Modern borders</label>
+    <label class="chip"><input type="checkbox" id="names" checked>Names</label>
+  </div>
+</div>
+
+<aside class="panel" aria-label="Details">
+  <div id="overview">
+    <div class="sec">
+      <h1>World History Atlas</h1>
+      <p class="dek">Five thousand years of states and empires. Drag the timeline, move around the map, and click any region for its history and sources.</p>
+    </div>
+    <div class="sec"><h3>The world then</h3><h2 id="eraT"></h2><p id="eraP"></p></div>
+    <div class="sec"><h3>Largest on the map this year (rough area)</h3><div id="pwlist"></div></div>
+    <div class="sec events"><h3>Turning points</h3><div id="evlist"></div></div>
+    <div class="sec"><details><summary>How this map was made</summary>
+      <p>The world is cut into about 1,200 regions built from present-day provinces and districts. Each region shows the one state that controlled most of it in a given year. Every dated entry was checked against a reference article and carries the passage it rests on; click a region to read it, or see <a class="more" href="citations.html">all citations</a>. Entries first left unsupported were researched a second time in depth; the few dozen that still have no supporting passage are marked unverified. Many citations are statements about a whole state applied to a region inside it, so they show where a claim comes from more than they prove it for that place. Uncoloured land had no state on record, which is not the same as empty. Borders follow modern administrative lines, so historical frontiers are approximate, and enclaves smaller than a district are not drawn. Disputed territories are shown by who administered them. Areas count whole regions, deserts and tundra included. The timeline stretches recent centuries.</p>
+    </details></div>
+  </div>
+  <div id="detail" hidden>
+    <div class="sec dhead"><div><h3>Region</h3><h2 id="dname"></h2><p id="dnow"></p></div><button id="dclose" type="button" aria-label="Close region">×</button></div>
+    <div class="sec hist"><h3>Rulers over time</h3><div id="dhist"></div></div>
+    <div class="sec" id="evsec" hidden><h3>Evidence</h3><p id="evhead"></p><blockquote id="evq"></blockquote><a id="evlink" target="_blank" rel="noopener noreferrer"></a></div>
+    <div class="sec"><h3>Notes</h3><p id="dnote"></p></div>
+    <div class="sec"><h3>Sources</h3><div id="dsrc"></div><p style="margin-top:10px"><a class="more" href="citations.html">All citations</a></p></div>
+  </div>
+</aside>
+
+<button id="ptab" type="button" aria-label="Hide the side panel">‹</button>
+<button id="eye" type="button" aria-label="Hide all controls" title="Hide all controls (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/><path class="slash" d="M4 4l16 16"/></svg></button>
+<div id="yr2"></div>
+<div class="zoom">
+  <button id="zin" type="button" aria-label="Zoom in">+</button>
+  <button id="zout" type="button" aria-label="Zoom out">−</button>
+  <button id="zfit" type="button" aria-label="Show whole world" title="Whole world">⤢</button>
+</div>
+
+<div class="timeline">
+  <div class="controls">
+    <div class="yrbadge" id="yr"></div>
+    <button id="play" type="button">Play</button>
+    <button id="prev" type="button" aria-label="Previous event">‹</button>
+    <button id="next" type="button" aria-label="Next event">›</button>
+    <span id="eraS"></span>
+    <button id="tmin" type="button" aria-label="Shrink the timeline" aria-expanded="true">▾</button>
+  </div>
+  <div class="track">
+    <div class="rail"></div>
+    <input id="year" type="range" min="0" max="1000" step="1" value="700" aria-label="Year">
+    <div class="ticks" id="ticks"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+'use strict';
+var RR = 'Roman Republic', RE = 'Roman Empire', BYZ = 'Byzantine Empire', ACH = 'Achaemenid Empire', ALX = 'Alexander\'s Empire', SEL = 'Seleucid Empire',
+  PAR = 'Parthian Empire', SAS = 'Sasanian Empire', RAS = 'Rashidun Caliphate', UMA = 'Umayyad Caliphate', ABB = 'Abbasid Caliphate', FAT = 'Fatimid Caliphate',
+  AYY = 'Ayyubid Sultanate', MAM = 'Mamluk Sultanate', OTT = 'Ottoman Empire', SLJ = 'Seljuk Empire', MON = 'Mongol Empire', ILK = 'Ilkhanate', GH = 'Golden Horde',
+  CHA = 'Chagatai Khanate', TIM = 'Timurid Empire', SAF = 'Safavid Iran', FRK = 'Frankish Kingdom', EF = 'East Francia', HRE = 'Holy Roman Empire',
+  HAB = 'Habsburg Monarchy', AH = 'Austria-Hungary', NAZ = 'Nazi Germany', GB = 'Britain', FR = 'France', SP = 'Spain', PT = 'Portugal', RU = 'Russia',
+  SU = 'Soviet Union', US = 'United States', JP = 'Japan', QING = 'Qing dynasty', MING = 'Ming dynasty', YUAN = 'Yuan dynasty', SONG = 'Song dynasty',
+  TANG = 'Tang dynasty', SUI = 'Sui dynasty', HAN = 'Han dynasty', QIN = 'Qin dynasty', JIN = 'Jin dynasty', ROC = 'Republic of China', PRC = 'China',
+  DS = 'Delhi Sultanate', MUG = 'Mughal Empire', MAU = 'Maurya Empire', GUP = 'Gupta Empire', IND = 'India', KAL = 'Kalmar Union', DN = 'Denmark–Norway',
+  PLC = 'Polish–Lithuanian Commonwealth', KR = 'Kievan Rus', HUN = 'Hunnic Empire', AVA = 'Avar Khaganate', OST = 'Ostrogothic Kingdom', DR = 'Dutch Republic',
+  NL = 'Netherlands', IT = 'Italy', GE = 'German Empire', KUS = 'Kushan Empire', HEP = 'Hephthalite Empire', GOK = 'Göktürk Khaganate', SAM = 'Samanid Empire',
+  GHZ = 'Ghaznavid Empire', KHW = 'Khwarazmian Empire', AFS = 'Afsharid Iran', DUR = 'Durrani Empire', MAR = 'Maratha Confederacy', NKE = 'New Kingdom of Egypt',
+  NAS = 'Neo-Assyrian Empire', NBA = 'Neo-Babylonian Empire', SCY = 'Scythians', SAR = 'Sarmatians', KHZ = 'Khazar Khaganate', CUM = 'Pechenegs and Cumans',
+  VIS = 'Visigothic Kingdom', COR = 'Emirate of Córdoba', ALR = 'Almoravid Empire', ALH = 'Almohad Caliphate', VAN = 'Vandal Kingdom', MUS = 'Muscovy',
+  WEI = 'Wei (Three Kingdoms)', WU = 'Wu (Three Kingdoms)', SK = 'Sixteen Kingdoms', NW = 'Northern Wei', NQ = 'Northern Qi and Zhou', SD = 'Southern Dynasties',
+  TK = 'Ten Kingdoms', LIAO = 'Liao dynasty', JUR = 'Jin (Jurchen) dynasty', TIB = 'Tibetan Empire', QK = 'Qara Khitai', KKH = 'Kara-Khanid Khanate',
+  QQ = 'Qara Qoyunlu', AQ = 'Aq Qoyunlu', BUY = 'Buyid dynasty', MAJ = 'Majapahit', SRI = 'Srivijaya', KHM = 'Khmer Empire', MEGY = 'Egypt (Muhammad Ali dynasty)',
+  HIT = 'Hittite Empire', AKK = 'Akkadian Empire', CAR = 'Carthage', INC = 'Inca Empire', MAH = 'Mahajanapadas', NAN = 'Nanda Empire', SHU = 'Shunga Empire',
+  XIO = 'Xiongnu Empire', OCC = 'Allied occupation', WTK = 'Western Turkic Khaganate', GBAC = 'Greco-Bactrian Kingdom', TAH = 'Tahirids and Saffarids';
+
+var R = [];
+var ERAS = [
+  [-3000,"First cities and kingdoms","Writing and states appear in Mesopotamia and Egypt, and soon after in the Indus valley. Almost everywhere else people live in villages, chiefdoms or foraging bands."],
+  [-2000,"Bronze Age kingdoms","Babylon, Egypt, the Hittites, Minoan Crete and Shang China. Around 1200 BCE many states of the eastern Mediterranean collapse within a few decades."],
+  [-1000,"Iron Age states","Assyria builds the first empire to span the Near East. Greek and Phoenician cities spread around the Mediterranean, Zhou China fragments, and kingdoms form on the Ganges."],
+  [-550,"The first great empires","Persia rules from the Aegean to the Indus until Alexander conquers it and his generals divide it. Maurya India and Qin-Han China unify. Rome takes the Mediterranean."],
+  [-27,"Rome and Han","The Roman Empire and Han China hold the two ends of Eurasia, with Parthia and the Kushans between them. In the Americas, Teotihuacan and the Maya cities grow."],
+  [395,"Migrations and successor kingdoms","The western Roman Empire dissolves into Germanic kingdoms. Byzantium and Sasanian Iran fight each other to exhaustion. The Guptas rule northern India."],
+  [632,"Caliphates and Tang","In a century Arab armies carry Islam from Spain to the Indus. Tang China dominates East Asia, and the Franks reunite western Europe under Charlemagne."],
+  [900,"A world of regional powers","The Abbasid caliphate breaks into local dynasties and Turkish sultanates. Song China, the Holy Roman Empire, Kievan Rus, the Cholas and the Khmer flourish."],
+  [1206,"The Mongol century","Genghis Khan and his heirs build the largest land empire in history, from the Sea of Japan to the Carpathians, then divide it into four khanates."],
+  [1350,"After the Mongols","Ming China, the Timurids, the Ottomans and Muscovy rise from the Mongol wreckage. Mali and Songhai rule the Sahel. The Aztec and Inca empires form."],
+  [1492,"Gunpowder empires and ocean voyages","Spain and Portugal seize the Americas and the sea routes to Asia. Ottomans, Safavids, Mughals, Ming and Muscovy dominate Eurasia."],
+  [1650,"Colonial rivalry","Dutch, British and French trading empires overtake the Iberians. Qing China and Russia divide inner Asia. The Mughal Empire peaks and fractures."],
+  [1776,"Revolutions and industrial empires","Most of the Americas become independent. Britain takes India, and by 1914 European powers have partitioned nearly all of Africa and much of Asia."],
+  [1914,"World wars","Two wars destroy the German, Austro-Hungarian, Ottoman, Russian and Japanese empires. The Soviet Union takes the place of Tsarist Russia."],
+  [1945,"Decolonisation and Cold War","Within thirty years nearly every colony is independent. The world divides into American and Soviet camps until the Soviet Union dissolves in 1991."],
+  [1991,"The present map","About 195 sovereign states."]
+];
+
+var EVENTS = [
+  [-3000,"Egypt united under its first dynasties; Sumerian cities flourish"],
+  [-2334,"Sargon of Akkad founds the first empire"],
+  [-1792,"Hammurabi becomes king of Babylon"],
+  [-1600,"Shang dynasty rules the Yellow River plain"],
+  [-1274,"Egypt and the Hittites fight at Kadesh"],
+  [-1180,"Bronze Age collapse in the eastern Mediterranean"],
+  [-745,"Tiglath-Pileser III takes the throne; Assyria's great expansion begins"],
+  [-550,"Cyrus founds the Persian Empire"],
+  [-331,"Alexander defeats Persia at Gaugamela"],
+  [-322,"Chandragupta founds the Maurya Empire"],
+  [-221,"Qin Shi Huang unifies China"],
+  [-146,"Rome destroys Carthage and Corinth"],
+  [-27,"Augustus becomes the first Roman emperor"],
+  [117,"Roman Empire at its greatest extent"],
+  [220,"Han dynasty falls; China divides into three kingdoms"],
+  [320,"Chandragupta I takes the Gupta throne; the empire's rise begins"],
+  [476,"Last western Roman emperor deposed"],
+  [632,"Death of Muhammad; the Arab conquests begin"],
+  [711,"Umayyad armies enter Spain and Sindh"],
+  [750,"Abbasids overthrow the Umayyads"],
+  [800,"Charlemagne crowned emperor"],
+  [960,"Song dynasty founded"],
+  [1071,"Seljuks defeat Byzantium at Manzikert"],
+  [1206,"Genghis Khan proclaimed ruler of the Mongols"],
+  [1258,"Mongols sack Baghdad"],
+  [1279,"Kublai Khan completes the conquest of China"],
+  [1368,"Ming dynasty expels the Mongols"],
+  [1453,"Ottomans take Constantinople"],
+  [1492,"Columbus crosses the Atlantic; Granada falls"],
+  [1521,"Cortés takes Tenochtitlan"],
+  [1533,"Pizarro executes Atahualpa and takes the Inca capital Cuzco"],
+  [1644,"Qing dynasty takes Beijing"],
+  [1707,"Aurangzeb dies; England and Scotland unite"],
+  [1776,"United States declares independence"],
+  [1815,"Congress of Vienna redraws Europe after Napoleon"],
+  [1824,"Battle of Ayacucho secures South America's independence from Spain"],
+  [1858,"British Crown takes over India"],
+  [1871,"German Empire proclaimed"],
+  [1885,"Berlin Conference sets rules for partitioning Africa"],
+  [1918,"First World War ends; four empires collapse"],
+  [1942,"Axis powers at their greatest extent"],
+  [1945,"Second World War ends"],
+  [1949,"People's Republic of China founded; India and Pakistan two years old"],
+  [1960,"Seventeen African colonies become independent in one year"],
+  [1991,"Soviet Union dissolves"]
+];
+
+var COL = {};
+function col(hex) { for (var i = 1; i < arguments.length; i++) COL[arguments[i]] = hex; }
+col('#b0303c', RR, RE); col('#8e3a8c', BYZ); col('#c9892b', ACH); col('#4a7fb5', ALX, 'Macedon'); col('#5fa0c9', SEL); col('#a0652e', PAR); col('#c26a2a', SAS);
+col('#d9b13b', 'Early Dynastic Egypt', 'Old Kingdom of Egypt', 'Egypt (First Intermediate Period)', 'Middle Kingdom of Egypt', 'Hyksos and Theban Egypt', NKE, 'Late Period Egypt', 'Ptolemaic Egypt', 'Egypt', MEGY, 'Tulunid Egypt', 'Ikhshidid Egypt');
+col('#3fa56a', RAS); col('#23884f', UMA); col('#1f6f4a', ABB); col('#58b08a', FAT); col('#7fae4a', AYY); col('#9a9a3a', MAM); col('#c2362b', OTT); col('#5f8fa3', SLJ);
+col('#6b6b2e', MON); col('#8a7f2e', YUAN); col('#9a8f3a', GH); col('#7d8a3c', ILK); col('#5f7a3a', CHA); col('#7a5c8e', TIM); col('#3c8c9e', SAF, AFS, 'Qajar Iran', 'Zand Iran', 'Iran');
+col('#2a9d6f', MUG); col('#2b8ca3', DS); col('#e0902f', MAU); col('#d1a13a', GUP); col('#f29a2e', IND); col('#e0661f', MAR);
+col('#9e2b2b', QIN); col('#c7423a', HAN); col('#d9662b', TANG); col('#e08f3a', SONG); col('#d1a01f', MING); col('#b98a2e', QING); col('#4f7fb8', ROC, 'Taiwan'); col('#d23b3b', PRC); col('#b86a4a', SUI, JIN);
+col('#e58fa8', JP); col('#d6487f', GB, 'England'); col('#3f6fc4', FR); col('#e0b12b', SP, 'Castile and Aragon'); col('#2e9a5f', PT); col('#f08a2a', NL, DR, 'Netherlands and Belgium');
+col('#4f9a5a', RU, MUS); col('#c0392b', SU); col('#5b7fd1', FRK); col('#b59a48', HRE, EF); col('#6a7480', GE, 'Germany', 'German Confederation', 'West and East Germany'); col('#3d444d', NAZ);
+col('#c9b24a', HAB, AH); col('#d65a6a', PLC, 'Poland'); col('#3b6fb0', US); col('#b5522a', INC); col('#2f8c7a', 'Aztec Empire'); col('#9c5ab0', KHM); col('#7a4fa0', CAR);
+col('#8a8f98', OCC); col('#7c4a2d', DUR, 'Afghanistan'); col('#3457c9', 'Sikh Empire'); col('#116b45', 'Pakistan'); col('#4aa0a0', KR); col('#a35f8a', KAL, DN); col('#2c8a8a', 'Venice'); col('#8a4a3a', ALH); col('#a8324a', ALR); col('#7c4a2d', 'Emirate of Afghanistan'); col('#9aa3ad', 'Kashmir (divided, disputed)');
+var PAL = ['#6f8fbf', '#bf7f6f', '#7fae8f', '#b89a5f', '#9f7fbf', '#5fa3a3', '#c28f9f', '#8f9f5f', '#bf8f4f', '#6f9fcf', '#af6f8f', '#7f8fa8', '#a8a06a', '#6fae7a', '#c07a5a', '#8a7fc0', '#5f9a8a', '#b5856f', '#9aa85f', '#b06f6f'];
+function colorOf(name) {
+  if (COL[name]) return COL[name];
+  if (/\(Ottoman vassal\)$/.test(name)) return (COL[name] = '#e39a8f');
+  var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return (COL[name] = 'hsl(' + (h % 360) + ',' + (34 + (h >>> 9) % 24) + '%,' + (46 + (h >>> 15) % 16) + '%)');
+}
+
+/* ---------- time scale ---------- */
+var KN = [[0, -3000], [120, -1000], [250, 0], [400, 1000], [550, 1500], [730, 1800], [850, 1900], [1000, 2026]];
+function yearOf(p) { for (var i = 1; i < KN.length; i++) if (p <= KN[i][0]) { var a = KN[i - 1], b = KN[i]; return Math.round(a[1] + (p - a[0]) / (b[0] - a[0]) * (b[1] - a[1])); } return 2026; }
+function posOf(y) { for (var i = 1; i < KN.length; i++) if (y <= KN[i][1]) { var a = KN[i - 1], b = KN[i]; return a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]); } return 1000; }
+function fmtYear(y) { return y < 0 ? -y + ' BCE' : y < 1000 ? y + ' CE' : String(y); }
+
+/* ---------- state ---------- */
+var $ = function (id) { return document.getElementById(id); };
+var POL = {};
+if (window.innerWidth > 760) document.body.classList.add('open'); else $('menu').setAttribute('aria-expanded', 'false');
+var canvas = $('map'), ctx = canvas.getContext('2d');
+var WW = 1000, MS = WW / (2 * Math.PI), LAT_TOP = 82, LAT_BOT = -57;
+function mil(lat) { return 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * lat * Math.PI / 180)); }
+var WH = (mil(LAT_TOP) - mil(LAT_BOT)) * MS;
+function wx(lon) { return (lon + 180) / 360 * WW; }
+function wy(lat) { return (mil(LAT_TOP) - mil(lat)) * MS; }
+var W = 0, H = 0, dpr = 1, k = 1, tx = 0, ty = 0, kmin = 1, GEO = null, INFO = null, sel = -1, restPath = null, borderPath = null, CS = {};
+var year = 1200, pos = posOf(1200), playing = false, raf = 0, lastT = 0, pending = false, cur = [];
+
+function lookup(list, y) { var hit = list[0]; for (var i = 0; i < list.length; i++) { if (list[i][0] <= y) hit = list[i]; else break; } return hit; }
+function readColors() { var cs = getComputedStyle(document.documentElement); ['sea', 'land', 'border-modern', 'ink', 'panel'].forEach(function (n) { CS[n] = cs.getPropertyValue('--' + n).trim(); }); }
+function buildPath(rings, close) {
+  var p = new Path2D();
+  rings.forEach(function (a) {
+    for (var i = 0; i < a.length; i += 2) { var x = wx(a[i] / 50), y = wy(a[i + 1] / 50); if (i) p.lineTo(x, y); else p.moveTo(x, y); }
+    if (close) p.closePath();
+  });
+  return p;
+}
+function pad() { var c = document.body.classList; return c.contains('open') && !c.contains('bare') && W > 760 ? 404 : 0; }
+function clamp() {
+  k = Math.max(kmin, Math.min(kmin * 40, k));
+  var cw = WW * k, ch = WH * k, p = pad(), top = W > 760 ? 60 : 100, bot = 125, room = H - top - bot;
+  tx = ((tx % cw) + cw) % cw - cw;
+  ty = ch <= room ? top + (room - ch) / 2 : Math.max(H - bot - ch, Math.min(top, ty));
+}
+function fit() { k = kmin; tx = (pad() + W) / 2 - wx(W > 760 ? 15 : 45) * k; ty = (H - WH * k) / 2; clamp(); }
+function resize() {
+  var b = canvas.getBoundingClientRect(), first = !W, cx = (W / 2 - tx) / k, cy = (H / 2 - ty) / k, rel = k / kmin;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = b.width; H = b.height; canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  kmin = Math.max(0.7 * W / WW, 0.62 * H / WH);
+  if (first) fit(); else { k = kmin * rel; tx = W / 2 - cx * k; ty = H / 2 - cy * k; clamp(); }
+  readColors(); draw();
+}
+function zoomAt(px, py, f) { var k0 = k; k = Math.max(kmin, Math.min(kmin * 40, k * f)); tx = px - (px - tx) * k / k0; ty = py - (py - ty) * k / k0; clamp(); schedule(); }
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; draw(); }); }
+
+function draw() {
+  if (!GEO) return;
+  var g = ctx;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = CS.sea; g.fillRect(0, 0, W, H);
+  var cw = WW * k, ox;
+  for (ox = tx; ox < W; ox += cw) {
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * ox, dpr * ty);
+  g.lineJoin = 'round'; g.lineWidth = 0.9 / k;
+  g.fillStyle = g.strokeStyle = CS.land; g.fill(restPath); g.stroke(restPath);
+  R.forEach(function (reg, i) { if (!reg.path) return; g.fillStyle = g.strokeStyle = cur[i][1] ? colorOf(cur[i][1]) : CS.land; g.fill(reg.path); g.stroke(reg.path); });
+  if (sel >= 0 && R[sel]) { g.strokeStyle = CS.ink; g.lineWidth = 1.6 / k; g.stroke(R[sel].path); }
+  if ($('modern').checked) { g.strokeStyle = CS['border-modern']; g.globalAlpha = 0.45; g.lineWidth = 0.6 / k; g.stroke(borderPath); g.globalAlpha = 1; }
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (!$('names').checked) return;
+  var groups = {}, list = [], boxes = [];
+  R.forEach(function (reg, i) {
+    var n = cur[i][1]; if (!n || !reg.path) return;
+    var gr = groups[n] || (groups[n] = { n: n, km: 0, x: 0, y: 0, regs: [] });
+    gr.km += reg.km; gr.x += reg.c[0] * reg.km; gr.y += reg.c[1] * reg.km; gr.regs.push(reg);
+  });
+  Object.keys(groups).forEach(function (n) { list.push(groups[n]); });
+  list.sort(function (a, b) { return b.km - a.km; });
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  list.forEach(function (gr) {
+    var size = Math.min(24, 3 + Math.sqrt(gr.km) / 170 * Math.pow(k / kmin, 0.8)); if (size < 9.5) return;
+    var cx = gr.x / gr.km, cy = gr.y / gr.km, best = null, bd = 1e12;
+    gr.regs.forEach(function (reg) { var d = Math.pow(reg.c[0] - cx, 2) + Math.pow(reg.c[1] - cy, 2) - reg.km / 4e5; if (d < bd) { bd = d; best = reg; } });
+    var sx = wx(best.c[0]) * k + tx, sy = wy(best.c[1]) * k + ty; if (sy < -20 || sy > H + 20) return;
+    var text = gr.n.replace(/ \(.*\)$/, ''); g.font = size.toFixed(1) + 'px Marcellus, Georgia, serif';
+    var w = g.measureText(text).width;
+    copies: for (; sx < W + 80; sx += cw) {
+      if (sx < -80) continue;
+      var box = [sx - w / 2 - 3, sy - size / 2 - 2, sx + w / 2 + 3, sy + size / 2 + 2];
+      for (var i = 0; i < boxes.length; i++) { var o = boxes[i]; if (box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]) continue copies; }
+      boxes.push(box);
+      g.lineWidth = 3; g.strokeStyle = CS.land; g.globalAlpha = 0.85; g.strokeText(text, sx, sy); g.globalAlpha = 1; g.fillStyle = CS.ink; g.fillText(text, sx, sy);
+    }
+  });
+}
+
+/* ---------- panel ---------- */
+function fmtArea(km) { return km >= 1e6 ? (km / 1e6).toFixed(1) + ' M km²' : Math.round(km / 1e4) * 10 + 'k km²'; }
+function update(scrollList) {
+  cur = R.map(function (reg) { return lookup(reg.h, year); });
+  $('yr').innerHTML = year < 0 ? -year + '<small>BCE</small>' : year < 1000 ? year + '<small>CE</small>' : String(year);
+  $('year').value = Math.round(pos); $('year').setAttribute('aria-valuetext', fmtYear(year));
+  var e = lookup(ERAS, year); $('eraT').textContent = e[1]; $('eraS').textContent = e[1]; $('yr2').innerHTML = $('yr').innerHTML; saveHash(); $('eraP').textContent = e[2];
+  if (GEO) {
+    var t = {}, keys, box = $('pwlist');
+    R.forEach(function (reg, i) { var n = cur[i][1]; if (n && reg.km) t[n] = (t[n] || 0) + reg.km; });
+    keys = Object.keys(t).sort(function (a, b) { return t[b] - t[a]; }).slice(0, 14);
+    box.textContent = '';
+    if (!keys.length) box.textContent = 'No states on record.';
+    keys.forEach(function (n) {
+      var row = document.createElement('div'); row.className = 'pw'; row.innerHTML = '<i></i><span class="nm"></span><span class="ar"></span>';
+      row.children[0].style.background = colorOf(n); row.children[1].textContent = n; row.children[1].title = n; row.children[2].textContent = fmtArea(t[n]);
+      box.appendChild(row);
+    });
+  }
+  if (sel >= 0) showDetail();
+  var ce = null, list = $('evlist'), el = null;
+  EVENTS.forEach(function (ev) { if (ev[0] <= year) ce = ev; });
+  Array.prototype.forEach.call(list.children, function (b, i) {
+    var isCur = EVENTS[i] === ce; b.className = 'ev' + (isCur ? ' cur' : EVENTS[i][0] < year ? ' past' : ''); if (isCur) el = b;
+  });
+  if (el && scrollList !== false) list.scrollTop = el.offsetTop - list.offsetTop - list.clientHeight / 2 + el.offsetHeight / 2;
+  schedule();
+}
+function setYear(y, scrollList) { year = Math.max(-3000, Math.min(2026, Math.round(y))); pos = posOf(year); update(scrollList); }
+function stop() { playing = false; cancelAnimationFrame(raf); $('play').textContent = 'Play'; }
+function tick(t) {
+  if (!playing) return;
+  var dt = Math.min(100, t - lastT); lastT = t; pos += dt / 1000 * 28;
+  if (pos >= 1000) { setYear(2026); stop(); return; }
+  var y = yearOf(pos); if (y !== year) { year = y; update(); }
+  raf = requestAnimationFrame(tick);
+}
+
+/* ---------- wiring ---------- */
+EVENTS.forEach(function (ev) {
+  var b = document.createElement('button'); b.type = 'button'; b.className = 'ev';
+  b.innerHTML = '<time></time><span></span>'; b.firstChild.textContent = fmtYear(ev[0]); b.lastChild.textContent = ev[1];
+  b.addEventListener('click', function () { stop(); setYear(ev[0], false); });
+  $('evlist').appendChild(b);
+});
+[-3000, -1000, 1, 500, 1000, 1250, 1500, 1650, 1800, 1900, 2000].forEach(function (y) {
+  var sp = document.createElement('span'); sp.textContent = y < 0 ? -y + ' BCE' : y === 1 ? '1 CE' : y; sp.style.left = (posOf(y) / 10) + '%';
+  $('ticks').appendChild(sp);
+});
+$('ticks').firstChild.style.transform = 'none';
+$('year').addEventListener('input', function () { stop(); pos = +this.value; year = yearOf(pos); update(); });
+$('play').addEventListener('click', function () {
+  if (playing) { stop(); return; }
+  if (pos >= 995) { pos = 0; year = -3000; update(); }
+  playing = true; this.textContent = 'Pause'; lastT = performance.now(); raf = requestAnimationFrame(tick);
+});
+$('prev').addEventListener('click', function () { stop(); var p = null; EVENTS.forEach(function (e) { if (e[0] < year) p = e; }); if (p) setYear(p[0]); });
+$('next').addEventListener('click', function () { stop(); for (var i = 0; i < EVENTS.length; i++) if (EVENTS[i][0] > year) { setYear(EVENTS[i][0]); return; } });
+$('modern').addEventListener('change', schedule); $('names').addEventListener('change', schedule);
+$('zin').addEventListener('click', function () { zoomAt(W / 2, H / 2, 1.6); });
+$('zout').addEventListener('click', function () { zoomAt(W / 2, H / 2, 1 / 1.6); });
+$('zfit').addEventListener('click', function () { fit(); schedule(); });
+
+function showDetail() {
+  var reg = R[sel], box = $('dhist'), e = cur[sel], inf = INFO && INFO[sel];
+  $('detail').hidden = false; $('overview').hidden = true; saveHash(); $('dname').textContent = reg.n; $('dnow').textContent = (e[1] || 'No state on record') + ' in ' + fmtYear(year); box.textContent = '';
+  reg.h.forEach(function (h, i) {
+    if (!h[1] && i === 0) return;
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'hx' + (h === e ? ' cur' : '');
+    b.innerHTML = '<i></i><time></time><span></span>' + (inf && inf.e && inf.e[i] === 0 ? '<em title="No supporting passage found">unverified</em>' : inf && inf.e && inf.e[i] && inf.e[i][2] === 0 ? '<em title="The source places this ruler here, but the quoted passage does not state this year">date approx.</em>' : ''); b.children[0].style.background = h[1] ? colorOf(h[1]) : 'transparent';
+    b.children[1].textContent = fmtYear(h[0]); b.children[2].textContent = h[1] || 'No state on record';
+    b.addEventListener('click', function () { stop(); setYear(h[0], false); });
+    box.appendChild(b);
+  });
+  var ci = inf && inf.e ? inf.e[reg.h.indexOf(e)] : undefined, hasQ = !!(ci && ci.length);
+  $('evsec').hidden = ci === undefined; $('evq').hidden = $('evlink').hidden = !hasQ;
+  if (hasQ) {
+    var pg = inf.s[ci[0]].split('/').pop(); try { pg = decodeURIComponent(pg); } catch (err) {}
+    $('evhead').textContent = e[1] + ', from ' + fmtYear(e[0]) + (ci[2] === 0 ? '. The passage places this ruler here but does not state the year, so treat the date as approximate.' : ''); $('evq').textContent = ci[1]; $('evlink').href = inf.s[ci[0]]; $('evlink').textContent = 'Source: ' + pg.replace(/_/g, ' ');
+  } else if (ci === 0) $('evhead').textContent = e[1] + ', from ' + fmtYear(e[0]) + ': no supporting passage was found. Treat this entry as unverified.';
+  else if (ci === null) $('evhead').textContent = 'No state on record for this period, so there is nothing to cite.';
+  $('dnote').textContent = inf ? inf.t : ''; var src = $('dsrc'); src.textContent = '';
+  if (inf) inf.s.forEach(function (u) {
+    var a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    var t = u.split('/').pop(); try { t = decodeURIComponent(t); } catch (err) {} a.textContent = t.replace(/_/g, ' '); src.appendChild(a);
+  });
+}
+function showTip(x, y, pick) {
+  var tip = $('tip'), hit = null, hi = -1;
+  var cw = WW * k, bx = tx + (((x - tx) % cw) + cw) % cw;
+  ctx.setTransform(k, 0, 0, k, tx, ty);
+  R.forEach(function (reg, i) { if (reg.path && ctx.isPointInPath(reg.path, bx, y)) { hit = reg; hi = i; } });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (pick && hit) { sel = hi; showDetail(); openPanel(true); }
+  if (!hit) { tip.hidden = true; return; }
+  var e = cur[hi], nx = hit.h[hit.h.indexOf(e) + 1];
+  tip.innerHTML = '<b></b><span></span><span></span>';
+  tip.children[0].textContent = e[1] || 'No large state on record';
+  tip.children[1].textContent = hit.n;
+  tip.children[2].textContent = (e[0] === -3000 ? 'By ' : 'From ') + fmtYear(e[0]) + (nx ? ' to ' + fmtYear(nx[0]) : ' to today');
+  tip.hidden = false;
+  var tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = Math.max(4, Math.min(W - tw - 4, x + 14)) + 'px';
+  tip.style.top = (y + th + 18 > H ? y - th - 10 : y + 16) + 'px';
+}
+var ptrs = {}, moved = 0, pinch = 0;
+function local(ev) { var b = canvas.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; }
+canvas.addEventListener('pointerdown', function (ev) {
+  canvas.setPointerCapture(ev.pointerId); ptrs[ev.pointerId] = local(ev); moved = 0; pinch = 0; canvas.classList.add('drag');
+});
+canvas.addEventListener('pointermove', function (ev) {
+  var p = local(ev), ids = Object.keys(ptrs);
+  if (!ptrs[ev.pointerId]) { if (ev.pointerType === 'mouse') showTip(p[0], p[1]); return; }
+  var prev = ptrs[ev.pointerId]; ptrs[ev.pointerId] = p;
+  if (ids.length === 1) { tx += p[0] - prev[0]; ty += p[1] - prev[1]; moved += Math.abs(p[0] - prev[0]) + Math.abs(p[1] - prev[1]); clamp(); schedule(); if (moved > 4) $('tip').hidden = true; }
+  else if (ids.length === 2) {
+    var a = ptrs[ids[0]], b = ptrs[ids[1]], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch);
+    pinch = d; moved = 99;
+  }
+});
+function up(ev) {
+  if (ptrs[ev.pointerId] && moved < 5) { var p = local(ev); showTip(p[0], p[1], true); }
+  delete ptrs[ev.pointerId]; pinch = 0; if (!Object.keys(ptrs).length) canvas.classList.remove('drag');
+}
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('pointerleave', function (ev) { if (ev.pointerType === 'mouse') $('tip').hidden = true; });
+canvas.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = local(ev); zoomAt(p[0], p[1], Math.exp(-ev.deltaY * (ev.ctrlKey ? 0.01 : 0.0018))); $('tip').hidden = true; }, { passive: false });
+canvas.addEventListener('dblclick', function (ev) { var p = local(ev); zoomAt(p[0], p[1], 2); });
+
+/* ---------- panel and search ---------- */
+function openPanel(on) { document.body.classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on ? 'true' : 'false'); $('ptab').textContent = on ? '‹' : '›'; $('ptab').setAttribute('aria-label', on ? 'Hide the side panel' : 'Show the side panel'); if (GEO) { clamp(); schedule(); } }
+$('menu').addEventListener('click', function () { openPanel(!document.body.classList.contains('open')); });
+$('ptab').addEventListener('click', function () { openPanel(!document.body.classList.contains('open')); });
+$('tmin').addEventListener('click', function () {
+  var on = document.body.classList.toggle('tmin'); this.textContent = on ? '▴' : '▾';
+  this.setAttribute('aria-expanded', on ? 'false' : 'true'); this.setAttribute('aria-label', on ? 'Expand the timeline' : 'Shrink the timeline');
+});
+function setBare(on) {
+  document.body.classList.toggle('bare', on); $('eye').setAttribute('aria-label', on ? 'Show all controls' : 'Hide all controls');
+  $('eye').title = (on ? 'Show' : 'Hide') + ' all controls (H)'; if (GEO) { clamp(); schedule(); }
+}
+$('eye').addEventListener('click', function () { setBare(!document.body.classList.contains('bare')); });
+var hashReady = false, hashT = 0;
+function saveHash() {
+  if (!hashReady) return; clearTimeout(hashT);
+  hashT = setTimeout(function () { try { history.replaceState(null, '', '#y=' + year + (sel >= 0 ? '&r=' + encodeURIComponent(R[sel].n) : '')); } catch (err) {} }, 300);
+}
+function readHash() {
+  var m = /y=(-?\d+)/.exec(location.hash), r = /r=([^&]+)/.exec(location.hash), name = '';
+  if (m) setYear(+m[1]);
+  if (r) { try { name = decodeURIComponent(r[1]); } catch (err) {} R.some(function (reg, i) { if (reg.n === name) { pickRegion(i); return true; } return false; }); }
+  hashReady = true;
+}
+function closeDetail() { sel = -1; $('detail').hidden = true; $('overview').hidden = false; schedule(); saveHash(); }
+$('dclose').addEventListener('click', closeDetail);
+function flyTo(c, km) {
+  var p = pad(), sheet = W <= 760 && document.body.classList.contains('open'), kk = 0.3 * Math.min(W - p, H - 180) / (Math.sqrt(Math.max(km, 60000)) / 40);
+  k = Math.max(kmin * 1.3, Math.min(kmin * 40, kk));
+  tx = (p + W) / 2 - wx(c[0]) * k; ty = (sheet ? H * 0.26 : (H - 60) / 2) - wy(c[1]) * k; clamp(); schedule();
+}
+function pickRegion(i) { sel = i; showDetail(); openPanel(true); flyTo(R[i].c, R[i].km); }
+function pickState(n) {
+  var on = false, km = 0, x = 0, y = 0;
+  cur.forEach(function (e) { if (e[1] === n) on = true; });
+  if (!on) setYear(POL[n].y);
+  R.forEach(function (reg, i) { if (cur[i][1] === n && reg.km) { km += reg.km; x += reg.c[0] * reg.km; y += reg.c[1] * reg.km; } });
+  if (km) flyTo([x / km, y / km], km); else flyTo(R[POL[n].best].c, R[POL[n].best].km);
+}
+function runSearch() {
+  var s = $('q').value.trim().toLowerCase(), res = $('res'), st = [], rg = [];
+  res.textContent = '';
+  if (s.length < 2 || !GEO) { res.hidden = true; return; }
+  Object.keys(POL).forEach(function (n) { var at = n.toLowerCase().indexOf(s); if (at >= 0) st.push([at ? 1 : 0, -POL[n].km, n]); });
+  R.forEach(function (reg, i) { var at = reg.n.toLowerCase().indexOf(s); if (at >= 0) rg.push([at ? 1 : 0, -reg.km, i]); });
+  function ord(a, b) { return a[0] - b[0] || a[1] - b[1]; }
+  st.sort(ord); rg.sort(ord);
+  function add(title, sub, fn) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'sr'; b.innerHTML = '<b></b><span></span>';
+    b.children[0].textContent = title; b.children[1].textContent = sub;
+    b.addEventListener('click', function () { res.hidden = true; $('q').value = title; stop(); fn(); });
+    res.appendChild(b);
+  }
+  st.slice(0, 5).forEach(function (r) { var p = POL[r[2]]; add(r[2], 'State · from ' + fmtYear(p.first), function () { pickState(r[2]); }); });
+  rg.slice(0, 8 - Math.min(5, st.length)).forEach(function (r) { var i = r[2]; add(R[i].n, 'Region · ' + (cur[i][1] || 'no state on record') + ' in ' + fmtYear(year), function () { pickRegion(i); }); });
+  if (!res.children.length) { var d = document.createElement('div'); d.className = 'sr'; d.innerHTML = '<span>Nothing found</span>'; res.appendChild(d); }
+  res.hidden = false;
+}
+$('q').addEventListener('input', runSearch);
+$('q').addEventListener('focus', runSearch);
+$('q').addEventListener('keydown', function (ev) {
+  if (ev.key === 'Enter') { var b = $('res').querySelector('button'); if (b) b.click(); }
+  if (ev.key === 'Escape') { $('res').hidden = true; this.blur(); }
+});
+document.addEventListener('pointerdown', function (ev) { if (!ev.target.closest('.search')) $('res').hidden = true; });
+document.addEventListener('keydown', function (ev) {
+  if ((ev.key === 'h' || ev.key === 'H') && !ev.metaKey && !ev.ctrlKey && !ev.altKey && document.activeElement !== $('q')) setBare(!document.body.classList.contains('bare'));
+  if (ev.key === 'Escape' && document.body.classList.contains('bare')) setBare(false);
+});
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && sel >= 0 && document.activeElement !== $('q')) closeDetail(); });
+
+var themeMq = window.matchMedia('(prefers-color-scheme: dark)');
+function retheme() { readColors(); schedule(); }
+if (themeMq.addEventListener) themeMq.addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else window.addEventListener('resize', resize);
+
+function start(geo) {
+  GEO = geo; $('loading').hidden = true;
+  R = geo.regions; R.forEach(function (reg) { reg.path = buildPath(reg.p, true); });
+  cur = R.map(function (reg) { return lookup(reg.h, year); });
+  R.forEach(function (reg, i) { var seen = {}; reg.h.forEach(function (h) { var n = h[1]; if (!n) return; var p = POL[n] || (POL[n] = { km: 0, bk: -1, first: h[0] }); if (h[0] < p.first) p.first = h[0]; if (!seen[n]) { seen[n] = 1; p.km += reg.km; } if (reg.km > p.bk) { p.bk = reg.km; p.best = i; p.y = h[0]; } }); });
+  restPath = buildPath(geo.rest, true); borderPath = buildPath(geo.borders, false);
+  resize(); update(); readHash();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(schedule);
+}
+update();
+function gotInfo(d) { INFO = d; if (sel >= 0) showDetail(); }
+if (window.INFO) gotInfo(window.INFO); else fetch('info.json').then(function (res) { return res.ok ? res.json() : null; }).then(function (d) { if (d) gotInfo(d); }).catch(function () {});
+if (window.GEO) start(window.GEO);
+else fetch('geo.json').then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); }).then(start)
+  .catch(function () { $('loading').textContent = 'The map data did not load. Reload the page to try again.'; });
+})();
+</script>
+</body>
+</html>
