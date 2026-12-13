@@ -675,6 +675,11 @@ if (window.INFO) gotInfo(window.INFO); else fetch('info.json').then(function (re
 if (window.GEO) start(window.GEO);
 else fetch('geo.json').then(function (res) { if (!res.ok) throw new Error(res.status); return res.json(); }).then(start)
   .catch(function () { $('loading').textContent = 'The map data did not load. Reload the page to try again.'; });
+/* Test hook: lets an automated check move the view and ask what is drawn at a pixel. */
+window.atlasProbe = {
+  view: function (lon, lat, zoom) { k = kmin * zoom; tx = W / 2 - wx(lon) * k; ty = H / 2 - wy(lat) * k; k = Math.max(kmin, Math.min(kmin * 40, k)); draw(); return { W: W, H: H, dpr: dpr, k: k, kmin: kmin, WW: WW, WH: WH, sea: CS.sea, ready: !!GEO }; },
+  at: function (px, py) { var x = (px - tx) / k, y = (py - ty) / k, lon = x / WW * 360 - 180, m = mil(LAT_TOP) - y / MS, lat = (Math.atan(Math.exp(m / 1.25)) - Math.PI / 4) / 0.4 * 180 / Math.PI, best = '', bd = 1e9; R.forEach(function (r) { var d = Math.pow(r.c[0] - lon, 2) + Math.pow(r.c[1] - lat, 2); if (d < bd) { bd = d; best = r.n; } }); return [Math.round(lon * 100) / 100, Math.round(lat * 100) / 100, best]; }
+};
 })();
 </script>
 </body>
